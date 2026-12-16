@@ -106,34 +106,26 @@ services:
       - Mirror__Enabled=false
       - Statistics__EnableStatisticsPage=false
       - Authentication__Credentials__0__Username=bagetter
-    # user: "0:0" is DELIBERATE
-    # for the entrypoint
-    # wrapper only: a freshly
-    # created, root-owned app
-    # data folder would
-    # otherwise be unwritable,
-    # so the wrapper generates
-    # the random push API key
-    # and read password into
-    # the app data folder,
+    # Non-root (V1 rectification):
+    # the wrapper generates the
+    # random push API key and
+    # read password into the app
+    # data folder (which the
+    # installer gives to the
+    # upstream user app, 1654),
     # applies them through the
-    # environment, hands the
-    # folder to the upstream
-    # user app (1654), and then
-    # drops privileges with su;
-    # the server itself runs as
-    # the unprivileged upstream
-    # user app (1654). This
-    # root exemption is
-    # disclosed in the .lang in
-    # all 26 languages. HOME is
-    # pointed at /data so the
-    # ASP.NET data-protection
-    # keys persist in the app
-    # data folder instead of
-    # the container layer
-    # (verified live).
-    user: "0:0"
+    # environment, and the server
+    # itself runs as the
+    # unprivileged upstream user
+    # app (1654), never as root.
+    # HOME is pointed at /data
+    # so the ASP.NET
+    # data-protection keys
+    # persist in the app data
+    # folder instead of the
+    # container layer (verified
+    # live).
+    user: "1654:1654"
     entrypoint:
       - /bin/sh
       - -c
@@ -156,9 +148,8 @@ services:
         Authentication__Credentials__0__Password=$(cat /data/read-password.txt)
         export ApiKey Authentication__Credentials__0__Password
         export HOME=/data
-        chown -R 1654:1654 /data || true
         chmod 600 /data/api-key.txt /data/read-password.txt
-        exec su -m -s /bin/sh app -c 'exec dotnet BaGetter.dll'
+        exec dotnet BaGetter.dll
     # Healthcheck: the upstream
     # health endpoint must
     # answer on loopback. It
